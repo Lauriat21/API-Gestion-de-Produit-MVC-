@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestion des Produits</title>
+
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<div class="container">
+
+    <h1>Gestion des Produits</h1>
+
+    <div class="form-container">
+
+        <h2>Ajouter un produit</h2>
+
+        <input type="hidden" id="productId" value="">
+
+        <input type="text" id="name" placeholder="Nom du produit">
+
+        <textarea id="description"
+                  placeholder="Description"></textarea>
+
+        <input type="number"
+               id="price"
+               placeholder="Prix">
+
+        <div>
+            <button id="submitBtn" onclick="submitProduct()">
+                Ajouter
+            </button>
+            <button id="cancelBtn" onclick="cancelEdit()" style="display:none; margin-left:8px; background:#e74c3c;">
+                Annuler
+            </button>
+        </div>
+
+    </div>
+
+    <hr>
+
+    <h2>Liste des Produits</h2>
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nom</th>
+                <th>Description</th>
+                <th>Prix</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody id="productTable">
+
+        </tbody>
+
+    </table>
+
+</div>
+
+<script>
+
+const API_URL = "http://127.0.0.1:8000/api/products/";
+
+async function loadProducts(){
+
+    const response = await fetch(API_URL);
+
+    const products = await response.json();
+
+    // Store products globally for editing
+    window.PRODUCTS = products;
+
+    let rows = "";
+
+        products.forEach(product => {
+
+        rows += `
+        <tr>
+            <td>${product.id}</td>
+            <td>${product.name}</td>
+            <td>${product.description}</td>
+            <td>${product.price} Ar</td>
+
+            <td>
+                <button onclick="startEdit(${product.id})">Modifier</button>
+                <button onclick="deleteProduct(${product.id})" style="margin-left:6px;">Supprimer</button>
+            </td>
+        </tr>
+        `;
+    });
+
+    document.getElementById(
+        "productTable"
+    ).innerHTML = rows;
+}
+
+async function submitProduct(){
+
+    const id = document.getElementById("productId").value || null;
+    const name = document.getElementById("name").value.trim();
+    const description = document.getElementById("description").value.trim();
+    const price = document.getElementById("price").value;
+
+    if (!name) {
+        alert('Le nom du produit est requis');
+        return;
+    }
+
+    if (price === '' || isNaN(price) || parseFloat(price) < 0) {
+        alert('Le prix doit être un nombre positif');
+        return;
+    }
+
+    const payload = { name, description, price };
+
+    try {
+        const url = id ? API_URL + id + '/' : API_URL;
+        const method = id ? 'PUT' : 'POST';
+
+        const response = await fetch(url, {
+            method: method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            alert('Erreur: ' + (result.message || 'Une erreur est survenue'));
+            return;
+        }
+
+        // Reset form and state
+        resetForm();
+
+        // Reload table
+        loadProducts();
+    } catch (error) {
+        alert('Erreur de réseau: ' + error.message);
+    }
+}
+
+function resetForm(){
+    document.getElementById('productId').value = '';
+    document.getElementById('name').value = '';
+    document.getElementById('description').value = '';
+    document.getElementById('price').value = '';
+    document.getElementById('submitBtn').textContent = 'Ajouter';
+    document.getElementById('cancelBtn').style.display = 'none';
+}
+
+function cancelEdit(){
+    resetForm();
+}
+
+function startEdit(id){
+    // find product in current list
+    const product = (window.PRODUCTS || []).find(p => p.id === id);
+    
+    if (!product) {
+        console.error('Produit non trouvé avec id:', id);
+        return;
+    }
+
+    document.getElementById('productId').value = product.id;
+    document.getElementById('name').value = product.name;
+    document.getElementById('description').value = product.description;
+    document.getElementById('price').value = product.price;
+    document.getElementById('submitBtn').textContent = 'Enregistrer';
+    document.getElementById('cancelBtn').style.display = 'inline-block';
+    
+    // Scroll to form
+    document.querySelector('.form-container').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function deleteProduct(id){
+    if (!confirm('Confirmer la suppression du produit ?')) return;
+
+    try {
+        const response = await fetch(API_URL + id + '/', {
+            method: 'DELETE'
+        });
+
+        // try to parse JSON error message if any
+        let result = {};
+        try { result = await response.json(); } catch(e) { /* no json */ }
+
+        if (!response.ok) {
+            alert('Erreur suppression: ' + (result.message || response.statusText));
+            return;
+        }
+
+        // reload products and reset form state
+        await loadProducts();
+        resetForm();
+    } catch (err) {
+        alert('Erreur réseau lors de la suppression: ' + err.message);
+    }
+}
+
+loadProducts();
+
+</script>
+
+</body>
+</html>
